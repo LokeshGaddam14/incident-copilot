@@ -20,5 +20,6 @@ for sid, (service, *_, action) in sim.SCENARIOS.items():
     rows.append(row)
     print(row)
 
-print(f"success {sum(r['ok'] for r in rows)}/{len(rows)}, tokens {sum(r['tokens'] for r in rows)}")
+done = [r for r in rows if "error" not in r]
+print(f"success {sum(r['ok'] for r in done)}/{len(done)}, errored {len(rows) - len(done)}, tokens {sum(r['tokens'] for r in done)}")
 json.dump(rows, open("results.json", "w"), indent=2)
