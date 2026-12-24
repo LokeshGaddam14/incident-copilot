@@ -15,6 +15,8 @@ SCENARIOS = {
     "s08": ("api", "cpu_pct", 97, "request rate 9x baseline from a single client", "rate_limit"),
     "s09": ("db", "p95_ms", 3800, "slow query: sequential scan on orders", "add_index"),
     "s10": ("cache", "error_rate_pct", 72, "connection refused: cache process not running", "restart_cache"),
+    "s11": ("api", "cpu_pct", 93, "thread dump: hot loop in request serializer since last release", "rollback"),
+    "s12": ("db", "active_connections", 95, "timed out after 30s waiting for a free connection", "increase_pool"),
 }
 ACTIONS = sorted({s[4] for s in SCENARIOS.values()})
 BASE = {"error_rate_pct": 0.2, "p95_ms": 120, "cpu_pct": 30, "memory_pct": 45,
