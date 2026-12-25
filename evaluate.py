@@ -10,7 +10,7 @@ for sid, (service, *_, action) in sim.SCENARIOS.items():
     start = time.time()
     try:
         d, msgs = diagnose(sid)
-        ok = d.service == service and d.action == action
+        ok = d.action == action and (action == "no_action" or d.service == service)
         tokens = sum((getattr(m, "usage_metadata", None) or {}).get("total_tokens", 0) for m in msgs)
         row = {"id": sid, "ok": ok, "got": [d.service, d.action], "tokens": tokens}
         row["calls"] = [(c["name"], c["args"]) for m in msgs for c in getattr(m, "tool_calls", [])]

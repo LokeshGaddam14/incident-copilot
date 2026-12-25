@@ -18,6 +18,7 @@ SCENARIOS = {
     "s11": ("api", "cpu_pct", 93, "thread dump: hot loop in request serializer since last release", "rollback"),
     "s12": ("db", "active_connections", 95, "timed out after 30s waiting for a free connection", "increase_pool"),
     "s13": ("db", "p95_ms", 4000, "slow query: sequential scan on orders", "add_index"),
+    "s14": ("api", "cpu_pct", 55, "nightly report job started, expected to finish in 5 minutes", "no_action"),
 }
 ACTIONS = sorted({s[4] for s in SCENARIOS.values()})
 
@@ -52,5 +53,5 @@ def deploys(sid, service):
         return ["release deployed 12 minutes ago"]
     return ["last release 9 days ago"]
 
-RUNBOOK = """Fix only the root-cause service. Available actions:
-""" + ", ".join(ACTIONS)
+RUNBOOK = """Fix only the root-cause service. If nothing is actually broken, choose no_action.
+Available actions: """ + ", ".join(ACTIONS)

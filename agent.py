@@ -35,6 +35,6 @@ def diagnose(sid, model=None):
     agent = create_agent(llm, build_tools(sid),
                          system_prompt="You are an on-call engineer.\n" + sim.RUNBOOK,
                          response_format=ToolStrategy(Diagnosis))
-    out = agent.invoke({"messages": [("user", "Alert: the shop is degraded. Find the root cause.")]},
+    out = agent.invoke({"messages": [("user", "An alert fired for the shop. Investigate; it may be a false alarm.")]},
                        {"recursion_limit": 25})
     return out["structured_response"], out["messages"]
