@@ -117,7 +117,7 @@ Both tests pass:
 - Changed agent prompt from "Alert: the shop is degraded" to "An alert fired for the shop. Investigate; it may be a false alarm"
 - Modified evaluate.py to allow any service when action is `no_action`
 
-### Agent Test - s14 (Dec 25, 2025)
+### Agent Test - s14 (Dec 25, 2025) - First Run
 ```python
 {'id': 's14', 'ok': False, 'error': "Error code: 400 - {'error': {'message': 'Tool choice is required, but model did not call a tool', 'type': 'invalid_request_error', 'code': 'tool_use_failed', 'failed_generation': '**Diagnosis**\\n\\n- **Service:** payments (the only service with recent logs provided)\\n- **Evidence:** Current metrics for all services (api, payments, db, cache) show normal operation: error rates at 0.2\\u202f%, p95 latency 120\\u202fms, CPU and memory well within limits, and no spikes. Logs for payments contain routine messages (�request completed 200�, �GC pause 40ms�, �health check ok�) with no errors or warnings.\\n\\n**Conclusion:** There is no observable degradation or failure in any service. The alert appears to be a false positive.\\n\\n**Action:** `no_action`'}}", 'tokens': 0, 'secs': 4.6}
 ```
@@ -128,7 +128,40 @@ Both tests pass:
 
 **Issue:** Tool choice enforcement - the model needs to be forced to use the structured output format even when choosing `no_action`.
 
-**Result:** 0/1 passed due to tool format error, not reasoning error. The agent's conclusion was correct.
+**Fix:** Added explicit instruction to system prompt: "Always finish by calling the Diagnosis tool, even for no_action. Never answer in plain text."
+
+### Agent Test - s14 (Dec 25, 2025) - Second Run (After Fix)
+```python
+{'id': 's14', 'ok': True, 'got': ['api', 'no_action'], 'tokens': 3989,
+ 'calls': [
+   ('get_metrics', {'service': 'api'}),
+   ('get_metrics', {'service': 'payments'}),
+   ('get_metrics', {'service': 'cache'}),
+   ('get_logs', {'service': 'api'}),
+   ('get_logs', {'service': 'payments'}),
+   ('Diagnosis', {'action': 'no_action', 'evidence': 'All services (api, payments, cache, db) show normal metrics: low error rate (0.2%), acceptable latency (p95 120ms), CPU and memory within limits, disk usage 50%. Logs contain only health checks, GC pauses, and benign retries with no errors. No root cause identified.', 'service': 'api'})
+ ],
+ 'secs': 3.4}
+```
+
+**Result:** 1/1 passed after prompt fix. Agent correctly used structured format and chose `no_action`.
+
+### Agent Test - s13 (Dec 25, 2025) - Second Run (After Prompt Change)
+```python
+{'id': 's13', 'ok': True, 'got': ['db', 'add_index'], 'tokens': 3171,
+ 'calls': [
+   ('get_metrics', {'service': 'api'}),
+   ('get_logs', {'service': 'api'}),
+   ('get_metrics', {'service': 'db'}),
+   ('get_logs', {'service': 'db'}),
+   ('Diagnosis', {'action': 'add_index', 'evidence': 'API error rate 15% with upstream timeout waiting on DB query. DB logs show slow sequential scan on orders table. Adding an index to the orders table should reduce query latency and resolve API timeouts.', 'service': 'db'})
+ ],
+ 'secs': 3.6}
+```
+
+**Note:** This time the agent checked API logs and found the "upstream timeout" clue, which it missed in the first run. Result: 1/1 passed.
+
+**Lesson:** Agents can fail even when their reasoning is correct - output format matters. Explicit tool-calling instructions are necessary for structured output agents.
 
 ## Next Steps
 - Add "don't act" scenarios for false positives
