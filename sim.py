@@ -17,8 +17,14 @@ SCENARIOS = {
     "s10": ("cache", "error_rate_pct", 72, "connection refused: cache process not running", "restart_cache"),
     "s11": ("api", "cpu_pct", 93, "thread dump: hot loop in request serializer since last release", "rollback"),
     "s12": ("db", "active_connections", 95, "timed out after 30s waiting for a free connection", "increase_pool"),
+    "s13": ("db", "p95_ms", 4000, "slow query: sequential scan on orders", "add_index"),
 }
 ACTIONS = sorted({s[4] for s in SCENARIOS.values()})
+
+# Extra evidence on services that are victims, not the cause: id -> service -> (metrics, log line)
+CROSS_SYMPTOMS = {
+    "s13": {"api": ({"p95_ms": 5000, "error_rate_pct": 15}, "upstream timeout waiting on db query")},
+}
 BASE = {"error_rate_pct": 0.2, "p95_ms": 120, "cpu_pct": 30, "memory_pct": 45,
         "disk_pct": 50, "active_connections": 20, "hit_rate_pct": 95}
 NOISE = ["health check ok", "request completed 200", "retrying once", "GC pause 40ms"]
@@ -28,6 +34,7 @@ def metrics(sid, service):
     out = dict(BASE)
     if service == bad_service:
         out[metric] = value
+    out.update(CROSS_SYMPTOMS.get(sid, {}).get(service, ({}, None))[0])
     return out
 
 def logs(sid, service, n=8):
@@ -35,6 +42,8 @@ def logs(sid, service, n=8):
     lines = [rng.choice(NOISE) for _ in range(n)]
     if service == SCENARIOS[sid][0]:
         lines.insert(rng.randrange(n), SCENARIOS[sid][3])
+    if service in CROSS_SYMPTOMS.get(sid, {}):
+        lines.insert(rng.randrange(len(lines)), CROSS_SYMPTOMS[sid][service][1])
     return lines
 
 def deploys(sid, service):
