@@ -163,6 +163,67 @@ Both tests pass:
 
 **Lesson:** Agents can fail even when their reasoning is correct - output format matters. Explicit tool-calling instructions are necessary for structured output agents.
 
+## Baseline Test - s01-s05 (Dec 25, 2025)
+
+### Results
+**Success rate:** 2/5 (40%)
+**Total tokens:** 12,921
+
+### Detailed Results
+```json
+{
+  "s01": {"ok": false, "got": ["payments", "no_action"], "expected": ["db", "increase_pool"]},
+  "s02": {"ok": false, "got": ["payments", "no_action"], "expected": ["cache", "scale_cache"]},
+  "s03": {"ok": true, "got": ["payments", "rotate_cert"], "expected": ["payments", "rotate_cert"]},
+  "s04": {"ok": false, "got": ["api", "increase_pool"], "expected": ["api", "rollback"]},
+  "s05": {"ok": true, "got": ["payments", "restart_payments"], "expected": ["payments", "restart_payments"]}
+}
+```
+
+### Analysis
+**s01 (DB connection pool exhaustion):**
+- Agent checked metrics for api, payments, db, cache
+- Only checked logs for payments (not db)
+- Got db metrics but saw normal values (it didn't check the specific metric that was bad)
+- Incorrectly concluded `no_action` on payments
+- **Issue:** Agent checked db metrics but didn't see the bad `active_connections` value (100), or didn't interpret it as problematic
+- **Fix needed:** Agent needs to check db logs to see "FATAL: remaining connection slots are reserved"
+
+**s02 (Cache memory exhaustion):**
+- Agent only checked api and payments
+- Never checked cache at all
+- Incorrectly concluded `no_action` on payments
+- **Issue:** Agent stopped investigation too early without checking all services
+- **Fix needed:** Force agent to check all services before concluding `no_action`
+
+**s03 (Expired TLS cert):**
+- Directly checked payments metrics and logs
+- Found the error and correct fix
+- **Good:** Efficient diagnosis
+
+**s04 (API memory OOM):**
+- Correctly identified api as the problem
+- Checked deploys (saw recent release 12 minutes ago)
+- But chose `increase_pool` instead of `rollback`
+- **Issue:** Agent saw memory issue but picked wrong action
+- **Fix needed:** Better linking between memory issues + recent deploy → rollback
+
+**s05 (Payments worker deadlock):**
+- Correctly identified payments and the deadlock
+- Chose correct fix `restart_payments`
+- **Good:** Correct diagnosis
+
+### Key Issues
+1. **False positive rate:** Agent is too quick to call `no_action` on s01 and s02 when there are real issues
+2. **Incomplete investigation:** s02 never checked cache at all
+3. **Action selection:** s04 identified correct service but wrong action
+4. **Metric interpretation:** s01 checked db metrics but didn't recognize the bad connection count
+
+### Next Steps
+- Improve prompt to force checking all services before `no_action`
+- Add explicit guidance on which metrics are "bad" vs "normal"
+- Link recent deploys more strongly to rollback action
+
 ## Next Steps
 - Add "don't act" scenarios for false positives
 - Add red herrings (harmless releases, scary logs on healthy services)
