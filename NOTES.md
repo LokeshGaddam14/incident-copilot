@@ -224,6 +224,42 @@ Both tests pass:
 - Add explicit guidance on which metrics are "bad" vs "normal"
 - Link recent deploys more strongly to rollback action
 
+## Prompt Improvement Test - s01, s02 (Dec 25, 2025)
+
+### Change
+Added to system prompt: "Before deciding, check metrics for all four services and logs for any that look unusual. Choose no_action only after that."
+
+### Results
+**s01:** ❌ Still failed
+- Checked metrics for all 4 services (api, payments, db, cache)
+- Only checked logs for api and payments (NOT db)
+- Still called `no_action` on api
+- **Issue:** Agent checked db metrics (saw 100 active connections) but didn't check db logs, so it missed "FATAL: remaining connection slots are reserved"
+
+**s02:** ❌ Found cache but wrong action
+- Checked metrics for all 4 services
+- Checked cache logs
+- Found the problem (hit rate 4%, "evicting keys: maxmemory reached")
+- But chose `increase_pool` instead of `scale_cache`
+- **Issue:** Wrong action selection - "increase_pool" is for DB, not cache
+
+**s14:** Rate limited (untested)
+
+### Analysis
+Prompt instruction alone didn't reliably get the agent to check the right logs:
+- s01 still stopped before checking db logs despite checking db metrics
+- s02 found the service but chose wrong action
+- The prompt is a request, not an enforcement
+
+### Issues in Simulator Design
+1. **s01:** Agent saw 100 active connections but no context for what "normal" is, so it may not have known that was bad
+2. **s02 and s04:** RUNBOOK lists action names without explaining what each action does or which service it applies to
+
+### Lesson
+Tried the cheap fix (prompt instruction), measured it, and it didn't work reliably. Need to change the design:
+- Combine metrics and logs into one tool so agent can't see metrics without logs
+- Add action descriptions to RUNBOOK
+
 ## Next Steps
 - Add "don't act" scenarios for false positives
 - Add red herrings (harmless releases, scary logs on healthy services)
